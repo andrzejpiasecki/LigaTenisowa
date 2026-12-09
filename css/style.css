@@ -425,7 +425,37 @@ tbody tr:hover {
   transition: background-color 0.15s ease;
 }
 
-#standingsTable tbody tr[data-player]:hover td:nth-child(2) {
+.standings-match-result {
+  width: 1%;
+  padding-inline: 0.5rem;
+  text-align: center;
+}
+
+.match-result-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: 1rem;
+  line-height: 1;
+  vertical-align: middle;
+}
+
+.match-result-icon.win {
+  background-color: #e3f2e7;
+}
+
+.match-result-icon.loss {
+  background-color: #fae7e8;
+}
+
+.standings-played-opponent {
+  color: #505650;
+}
+
+#standingsTable tbody tr[data-player]:hover .standings-player {
   color: var(--brand-strong);
   text-decoration: underline;
   text-underline-offset: 2px;

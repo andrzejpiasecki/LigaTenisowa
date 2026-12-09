@@ -1045,7 +1045,7 @@ function matchSignature(match) {
   return `${match.date}|${match.winner}|${match.loser}|${match.result.winnerSets}:${match.result.loserSets}`;
 }
 
-function renderStandings(standings, selectedPlayer, positionChangeByPlayer = {}) {
+function renderStandings(standings, selectedPlayer, latestMatchByOpponent, positionChangeByPlayer = {}) {
   updateSortHeaders();
   const getPlaceWord = (value) => {
     const lastTwo = value % 100;
@@ -1064,6 +1064,12 @@ function renderStandings(standings, selectedPlayer, positionChangeByPlayer = {})
   const rows = standings
     .map((entry, index) => {
       const selectedClass = entry.player === selectedPlayer ? "is-selected" : "";
+      const latestMatch = latestMatchByOpponent.get(entry.player);
+      const isWin = latestMatch?.winner === selectedPlayer;
+      const outcomeLabel = isWin ? "Wygrana wybranego gracza" : "Przegrana wybranego gracza";
+      const matchResultIcon = latestMatch
+        ? `<span class="match-result-icon ${isWin ? "win" : "loss"}" role="img" aria-label="${outcomeLabel}" title="${outcomeLabel}">${isWin ? "🏆" : "😭"}</span>`
+        : "";
       const positionChange = positionChangeByPlayer[entry.player] || 0;
       const positionShift = Math.abs(positionChange);
       const positionTrend = positionChange > 0
@@ -1075,7 +1081,8 @@ function renderStandings(standings, selectedPlayer, positionChangeByPlayer = {})
       return `
         <tr class="${selectedClass}" data-player="${escapeHtml(entry.player)}">
           <td><span class="position-cell"><span>${index + 1}</span>${positionTrend}</span></td>
-          <td>${escapeHtml(titleCase(entry.player))}</td>
+          <td class="standings-match-result">${matchResultIcon}</td>
+          <td class="standings-player${latestMatch ? " standings-played-opponent" : ""}">${escapeHtml(titleCase(entry.player))}</td>
           <td><strong>${entry.points}</strong></td>
           <td><strong>${forecastValue}</strong></td>
           <td>${entry.wins}</td>
@@ -1085,7 +1092,7 @@ function renderStandings(standings, selectedPlayer, positionChangeByPlayer = {})
     })
     .join("");
 
-  elements.standingsBody.innerHTML = rows || '<tr><td colspan="6">Brak meczów.</td></tr>';
+  elements.standingsBody.innerHTML = rows || '<tr><td colspan="7">Brak meczów.</td></tr>';
 }
 
 function renderMatchRow(match, selectedPlayer, showOpponent = true) {
@@ -1376,7 +1383,7 @@ function resetTablesForMissingSelection(message) {
   elements.statusText.textContent = message;
   updateNewDataBadge();
   updateHeaderHeading("", "");
-  elements.standingsBody.innerHTML = '<tr><td colspan="6">Wybierz sezon i ligę.</td></tr>';
+  elements.standingsBody.innerHTML = '<tr><td colspan="7">Wybierz sezon i ligę.</td></tr>';
   elements.playerMatchesBody.innerHTML = '<tr><td colspan="3">Wybierz zawodnika.</td></tr>';
   elements.allMatchesBody.innerHTML = '<tr><td colspan="4">Wybierz sezon i ligę.</td></tr>';
   elements.remainingMatchesList.innerHTML = "";
@@ -1978,12 +1985,16 @@ function updateDashboard(leagueLabel, options = {}) {
   renderAllMatches(matches);
 
   const participants = getParticipants(matches);
-  const playedOpponents = new Set(
-    playerMatches.map((match) => (match.winner === selectedPlayer ? match.loser : match.winner)),
-  );
+  const latestMatchByOpponent = new Map();
+  for (const match of playerMatches) {
+    const opponent = getMatchOpponent(match, selectedPlayer);
+    if (!latestMatchByOpponent.has(opponent)) {
+      latestMatchByOpponent.set(opponent, match);
+    }
+  }
   const remainingOpponents = participants
     .filter((name) => name !== selectedPlayer)
-    .filter((name) => !playedOpponents.has(name));
+    .filter((name) => !latestMatchByOpponent.has(name));
   if (!selectedPlayer) {
     state.remainingHistoryByOpponent = {};
     elements.remainingMatchesList.innerHTML = '<p class="hint">Wybierz zawodnika, aby zobaczyć pozostałe mecze.</p>';
@@ -2007,7 +2018,7 @@ function updateDashboard(leagueLabel, options = {}) {
     }
   }
 
-  renderStandings(standings, selectedPlayer, positionChangeByPlayer);
+  renderStandings(standings, selectedPlayer, latestMatchByOpponent, positionChangeByPlayer);
 
   const playerSummary = standings.find((entry) => entry.player === selectedPlayer);
   const playerPosition = standings.findIndex((entry) => entry.player === selectedPlayer);
@@ -2179,7 +2190,7 @@ document.addEventListener("click", (event) => {
 
 initialize().catch((error) => {
   elements.statusText.textContent = `Błąd: ${error.message}`;
-  elements.standingsBody.innerHTML = '<tr><td colspan="10">Nie udało się pobrać danych.</td></tr>';
+  elements.standingsBody.innerHTML = '<tr><td colspan="7">Nie udało się pobrać danych.</td></tr>';
   elements.playerMatchesBody.innerHTML = '<tr><td colspan="3">Brak danych.</td></tr>';
   elements.allMatchesBody.innerHTML = '<tr><td colspan="4">Brak danych.</td></tr>';
   elements.remainingMatchesList.innerHTML = '<li class="hint">Sprawdź proxy /api i połączenie z tenisv.pl.</li>';
